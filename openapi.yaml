@@ -1,0 +1,174 @@
+openapi: 3.0.3
+info:
+  title: Arsip Buku — Peminjaman
+  version: 1.0.0
+  description: >
+    Endpoint fitur peminjaman buku. Semua endpoint wajib token Bearer (Sanctum).
+    Masa pinjam 7 hari, maksimal 3 pinjaman aktif per pengguna.
+servers:
+  - url: http://localhost:8000/api
+security:
+  - bearerAuth: []
+
+paths:
+  /buku/{buku}/pinjam:
+    post:
+      summary: Pinjam satu buku
+      description: Tanpa body. Peminjam diambil dari token, jatuh tempo dihitung server.
+      parameters:
+        - $ref: '#/components/parameters/BukuId'
+      responses:
+        '201':
+          description: Pinjaman dibuat, stok buku berkurang 1.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Peminjaman' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Stok buku habis, atau buku ini masih dipinjam oleh pengguna yang sama.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+              examples:
+                stokHabis:
+                  value: { message: Stok buku habis. }
+                sudahDipinjam:
+                  value: { message: Anda masih meminjam buku ini. }
+        '422':
+          description: Pengguna sudah punya 3 pinjaman aktif.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationError' }
+              example:
+                message: Batas 3 pinjaman aktif sudah tercapai.
+                errors:
+                  buku: [Batas 3 pinjaman aktif sudah tercapai.]
+
+  /peminjaman:
+    get:
+      summary: Daftar pinjaman milik pengguna yang login
+      description: Terbaru di atas. Memuat pinjaman aktif dan yang sudah dikembalikan.
+      responses:
+        '200':
+          description: Daftar pinjaman milik sendiri.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Peminjaman' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /peminjaman/{peminjaman}/kembali:
+    post:
+      summary: Kembalikan buku
+      description: Tanpa body. Mengisi dikembalikan_pada dan menambah stok 1.
+      parameters:
+        - name: peminjaman
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Pinjaman ditutup, stok buku bertambah 1.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Peminjaman' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403':
+          description: Pinjaman milik pengguna lain.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Pinjaman sudah dikembalikan sebelumnya.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+
+  /buku/{buku}:
+    delete:
+      summary: Hapus buku (perilaku baru akibat fitur peminjaman)
+      description: Buku yang pernah dipinjam tidak boleh dihapus.
+      parameters:
+        - $ref: '#/components/parameters/BukuId'
+      responses:
+        '200':
+          description: Buku dihapus (hanya jika belum pernah dipinjam).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Buku punya riwayat peminjaman.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    BukuId:
+      name: buku
+      in: path
+      required: true
+      schema: { type: integer }
+  responses:
+    Unauthenticated:
+      description: Token tidak ada atau tidak valid.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Message' }
+    NotFound:
+      description: Data tidak ditemukan.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Message' }
+  schemas:
+    Message:
+      type: object
+      properties:
+        message: { type: string }
+    ValidationError:
+      type: object
+      properties:
+        message: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+    Peminjaman:
+      type: object
+      properties:
+        id: { type: integer }
+        user_id: { type: integer }
+        buku_id: { type: integer }
+        dipinjam_pada: { type: string, format: date-time }
+        jatuh_tempo: { type: string, format: date, example: '2026-12-06' }
+        dikembalikan_pada:
+          type: string
+          format: date-time
+          nullable: true
+          description: null berarti pinjaman masih aktif.
+        buku:
+          type: object
+          properties:
+            id: { type: integer }
+            judul: { type: string }
+            isbn: { type: string }
+            stok: { type: integer }

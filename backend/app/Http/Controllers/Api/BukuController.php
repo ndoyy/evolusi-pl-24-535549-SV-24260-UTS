@@ -65,6 +65,12 @@ class BukuController extends Controller
     /** DELETE /api/buku/{buku} */
     public function destroy(Request $request, Buku $buku): JsonResponse
     {
+        // Foreign key peminjaman.buku_id bersifat RESTRICT: tanpa pemeriksaan ini
+        // menghapus buku berriwayat akan berujung galat 500, bukan pesan yang jelas.
+        if ($buku->peminjaman()->exists()) {
+            abort(409, 'Buku pernah dipinjam sehingga tidak dapat dihapus.');
+        }
+
         $buku->delete();
 
         Log::warning('Buku dihapus', [
