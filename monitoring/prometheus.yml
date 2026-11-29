@@ -1,0 +1,28 @@
+global:
+  scrape_interval: 15s        # seberapa sering target ditarik
+  evaluation_interval: 15s    # seberapa sering aturan alarm diperiksa
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  # Prometheus memantau dirinya sendiri
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # CPU dan memori tiap container (cAdvisor)
+  - job_name: 'container'
+    static_configs:
+      - targets: ['cadvisor:8080']
+
+  # Metrik mesin: disk, memori, beban (node-exporter)
+  - job_name: 'server'
+    static_configs:
+      - targets: ['node-exporter:9100']
+
+  # Aplikasi sendiri: API Laravel pada service backend
+  - job_name: 'aplikasi'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['backend:8000']
