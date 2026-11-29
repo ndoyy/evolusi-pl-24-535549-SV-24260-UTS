@@ -1,0 +1,11 @@
+groups:
+  - name: aplikasi
+    rules:
+      - alert: LayananMati
+        expr: up{job="aplikasi"} == 0
+        for: 1m                      # harus terus gagal selama 1 menit agar kedipan sesaat tidak memicu alarm
+        labels:
+          severity: kritis
+        annotations:
+          summary: "API Arsip Buku (service backend) tidak bisa ditarik oleh Prometheus"
+          action: "Jalankan 'docker compose ps', lalu 'docker compose logs backend --tail 50'. Jika container berhenti, nyalakan dengan 'docker compose start backend'."
