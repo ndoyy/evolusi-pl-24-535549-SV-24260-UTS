@@ -40,6 +40,7 @@
             <td>{{ b.judul }}</td><td>{{ b.penulis }}</td><td>{{ b.penerbit }}</td>
             <td>{{ b.tahun_terbit }}</td><td>{{ b.isbn }}</td><td>{{ b.kategori }}</td><td>{{ b.stok }}</td>
             <td class="aksi">
+              <button class="pinjam" :disabled="b.stok < 1" @click="pinjam(b)">Pinjam</button>
               <button class="secondary" @click="edit(b)">Ubah</button>
               <button class="danger" @click="hapus(b)">Hapus</button>
             </td>
@@ -48,11 +49,35 @@
         </tbody>
       </table>
     </div>
+
+    <!-- Pinjaman saya -->
+    <div class="card">
+      <div class="toolbar">
+        <h3 style="margin: 0">Pinjaman Saya</h3>
+        <span class="muted">{{ pinjamanAktif.length }}/3 pinjaman aktif</span>
+      </div>
+      <p v-if="galatPinjam" class="error" role="alert">{{ galatPinjam }}</p>
+      <table>
+        <thead>
+          <tr><th>Judul</th><th>Jatuh tempo</th><th></th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="p in pinjamanAktif" :key="p.id">
+            <td>{{ p.buku?.judul }}</td>
+            <td>{{ p.jatuh_tempo }}</td>
+            <td class="aksi">
+              <button class="kembali secondary" @click="kembalikan(p)">Kembalikan</button>
+            </td>
+          </tr>
+          <tr v-if="!pinjamanAktif.length"><td colspan="3" class="muted">Belum ada pinjaman aktif.</td></tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../plugins/axios'
 
@@ -92,6 +117,54 @@ const fetchData = async () => {
     loading.value = false
   }
 }
+const pinjaman = ref([])
+const galatPinjam = ref('')
+// Pinjaman yang sudah dikembalikan tidak ditampilkan di panel ini
+const pinjamanAktif = computed(() => pinjaman.value.filter((p) => !p.dikembalikan_pada))
+
+const fetchPinjaman = async () => {
+  galatPinjam.value = ''
+  try {
+    const { data } = await api.get('/peminjaman')
+    pinjaman.value = data.data
+  } catch {
+    galatPinjam.value = 'Gagal memuat pinjaman Anda.'
+  }
+}
+
+// Pesan penolakan (409/422) berasal dari server; batas 3 dan masa 7 hari
+// ditentukan server, tampilan ini hanya menyampaikan hasilnya.
+const pesanDariServer = (e, cadangan) => {
+  const data = e.response?.data
+  if (e.response?.status === 422) return data?.errors?.buku?.[0] ?? data?.message ?? cadangan
+  if (e.response?.status === 409 || e.response?.status === 403) return data?.message ?? cadangan
+  return cadangan
+}
+
+const pinjam = async (b) => {
+  pesan.value = ''
+  galat.value = ''
+  try {
+    await api.post(`/buku/${b.id}/pinjam`)
+    pesan.value = `Buku "${b.judul}" berhasil dipinjam.`
+    await Promise.all([fetchData(), fetchPinjaman()])
+  } catch (e) {
+    galat.value = pesanDariServer(e, 'Gagal meminjam buku, coba lagi.')
+  }
+}
+
+const kembalikan = async (p) => {
+  pesan.value = ''
+  galat.value = ''
+  try {
+    await api.post(`/peminjaman/${p.id}/kembali`)
+    pesan.value = `Buku "${p.buku?.judul}" berhasil dikembalikan.`
+    await Promise.all([fetchData(), fetchPinjaman()])
+  } catch (e) {
+    galat.value = pesanDariServer(e, 'Gagal mengembalikan buku, coba lagi.')
+  }
+}
+
 const debouncedFetch = () => { clearTimeout(timer); timer = setTimeout(fetchData, 300) }
 
 const reset = () => { Object.assign(form, kosong()); editId.value = null; errors.value = {} }
@@ -136,5 +209,5 @@ const logout = async () => {
   router.push('/')
 }
 
-onMounted(fetchData)
+onMounted(() => { fetchData(); fetchPinjaman() })
 </script>
