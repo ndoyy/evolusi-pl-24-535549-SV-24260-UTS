@@ -13,4 +13,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::apiResource('buku', BukuController::class);
     Route::post('/buku/{buku}/pinjam', [PeminjamanController::class, 'store']);
+    Route::get('/peminjaman', [PeminjamanController::class, 'index']);
+    Route::post('/peminjaman/{peminjaman}/kembali', [PeminjamanController::class, 'kembali']);
 });

@@ -65,4 +65,42 @@ class PeminjamanController extends Controller
 
         return response()->json(['data' => $pinjaman->fresh('buku')], 201);
     }
+
+    /** GET /api/peminjaman — hanya pinjaman milik pengguna yang login */
+    public function index(Request $request): JsonResponse
+    {
+        $data = Peminjaman::with('buku:id,judul,isbn,stok')
+            ->where('user_id', $request->user()->id)
+            ->latest('id')
+            ->get();
+
+        return response()->json(['data' => $data], 200);
+    }
+
+    /** POST /api/peminjaman/{peminjaman}/kembali */
+    public function kembali(Request $request, Peminjaman $peminjaman): JsonResponse
+    {
+        abort_if($peminjaman->user_id !== $request->user()->id, 403, 'Pinjaman ini bukan milik Anda.');
+
+        DB::transaction(function () use ($peminjaman) {
+            // Baca ulang dengan kunci: dua klik "Kembalikan" bersamaan tidak menambah stok dua kali
+            $p = Peminjaman::whereKey($peminjaman->id)->lockForUpdate()->firstOrFail();
+
+            if ($p->dikembalikan_pada !== null) {
+                abort(409, 'Buku sudah dikembalikan.');
+            }
+
+            $p->update(['dikembalikan_pada' => now()]);
+            Buku::whereKey($p->buku_id)->increment('stok');
+        });
+
+        Log::info('Buku dikembalikan', [
+            'user_id' => $request->user()->id,
+            'aksi' => 'buku.kembali',
+            'buku_id' => $peminjaman->buku_id,
+            'peminjaman_id' => $peminjaman->id,
+        ]);
+
+        return response()->json(['data' => $peminjaman->fresh('buku')], 200);
+    }
 }
