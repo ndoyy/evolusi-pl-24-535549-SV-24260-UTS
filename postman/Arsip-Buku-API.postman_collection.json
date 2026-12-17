@@ -41,6 +41,11 @@
         {
             "key": "isbn",
             "value": ""
+        },
+        {
+            "key": "seed_password",
+            "value": "",
+            "description": "Isi dengan SEED_PASSWORD dari .env kamu. Jangan di-commit."
         }
     ],
     "item": [
