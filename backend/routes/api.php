@@ -5,8 +5,8 @@ use App\Http\Controllers\Api\BukuController;
 use App\Http\Controllers\Api\PeminjamanController;
 use Illuminate\Support\Facades\Route;
 
-// Satu-satunya endpoint publik
-Route::post('/login', [AuthController::class, 'login']);
+// Satu-satunya endpoint publik, dibatasi 5 percobaan per menit
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 
 // Semua endpoint lain wajib token (Sanctum)
 Route::middleware('auth:sanctum')->group(function () {
@@ -15,5 +15,4 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/buku/{buku}/pinjam', [PeminjamanController::class, 'store']);
     Route::get('/peminjaman', [PeminjamanController::class, 'index']);
     Route::post('/peminjaman/{peminjaman}/kembali', [PeminjamanController::class, 'kembali']);
-    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 });
