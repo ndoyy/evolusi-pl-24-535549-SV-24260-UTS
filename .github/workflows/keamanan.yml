@@ -1,0 +1,60 @@
+name: Pemeriksaan keamanan
+
+on:
+  push:
+    branches: [main, dev]
+  schedule:
+    - cron: '0 2 * * 1'      # tiap Senin 02.00 UTC
+  workflow_dispatch:         # boleh dijalankan manual dari tab Actions
+
+# Hak minimum: workflow ini hanya perlu membaca kode.
+permissions:
+  contents: read
+
+# yang memakai Trivy v0.69.3.
+# Advisory: github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23
+
+jobs:
+  image:
+    name: Pindai image (${{ matrix.nama }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nama: backend
+            konteks: ./backend
+          - nama: frontend
+            konteks: ./frontend
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5   # v4.3.1
+
+      - name: Bangun image
+        run: docker build -t app-${{ matrix.nama }}:cek ${{ matrix.konteks }}
+
+      - name: Pindai dengan Trivy
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1   # v0.35.0
+        with:
+          image-ref: app-${{ matrix.nama }}:cek
+          scanners: vuln,secret        # kerentanan paket DAN rahasia yang ikut tertinggal di layer
+          severity: CRITICAL,HIGH      # jangan semua tingkat: ratusan temuan rendah tidak ada yang membaca
+          ignore-unfixed: true         # lubang yang belum ada tambalannya tidak bisa diperbaiki hari ini
+          exit-code: '1'               # gagalkan workflow kalau ketemu
+          format: table
+
+  konfigurasi:
+    name: Periksa konfigurasi (Dockerfile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5   # v4.3.1
+
+      - name: Pindai miskonfigurasi dengan Trivy
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1   # v0.35.0
+        with:
+          scan-type: config            # mis. DS-0002: Dockerfile tanpa USER non-root
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+          format: table
