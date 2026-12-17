@@ -15,4 +15,5 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/buku/{buku}/pinjam', [PeminjamanController::class, 'store']);
     Route::get('/peminjaman', [PeminjamanController::class, 'index']);
     Route::post('/peminjaman/{peminjaman}/kembali', [PeminjamanController::class, 'kembali']);
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 });

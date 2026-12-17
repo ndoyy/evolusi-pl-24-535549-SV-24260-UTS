@@ -11,9 +11,18 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // Akun untuk login. Ganti password lewat environment SEED_PASSWORD.
+        $password = env('SEED_PASSWORD');
+
+        if (! is_string($password) || strlen($password) < 12) {
+            throw new \RuntimeException(
+                'SEED_PASSWORD belum diisi atau kurang dari 12 karakter. '
+                .'Isi di file .env (lihat .env.example), lalu jalankan ulang.'
+            );
+        }
+
         User::updateOrCreate(
             ['email' => 'admin@example.com'],
-            ['name' => 'Admin Arsip', 'password' => env('SEED_PASSWORD', 'password')]
+            ['name' => 'Admin Arsip', 'password' => $password]
         );
 
         if (Buku::count() === 0) {

@@ -32,6 +32,21 @@ class AuthTest extends TestCase
         $this->postJson('/api/login', ['email' => 'tidak.ada@example.com', 'password' => 'apa-saja'])
             ->assertStatus(401);
     }
+    
+    public function test_login_dibatasi_setelah_5_percobaan_per_menit(): void
+    {
+        $user = User::factory()->create();
+
+        // 5 percobaan salah pertama dijawab 401 seperti biasa
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/login', ['email' => $user->email, 'password' => 'salah'])
+                ->assertStatus(401);
+        }
+
+        // Percobaan ke-6 ditolak sebelum password diperiksa, bahkan bila password-nya benar
+        $this->postJson('/api/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertStatus(429);
+    }
 
     public function test_login_validasi_gagal_422(): void
     {
